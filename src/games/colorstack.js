@@ -31,26 +31,28 @@ function gen(seed,L){const ck=seed+'|'+L;if(genCache[ck])return genCache[ck].map
  const t=[];for(let c=0;c<n;c++)t.push([]);for(let c=0;c<n;c++)for(let k=0;k<CAP;k++)t[(c+k)%n].push(c);t.push([],[]);genCache[ck]=t;return t.map(x=>x.slice())}
 
 const CSS=`
-.cs{--rod:#a8d8ea;--rodD:#6fb3cc}
-.cs .score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;background:var(--panel);border-radius:20px;padding:10px 16px}
+.cs{--rod:#a8d8ea;--rodD:#6fb3cc;display:flex;flex-direction:column;gap:8px;min-height:380px}
+#game:has(>div>.cs){padding-top:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+body:has(.cs){min-height:0}
+.cs .score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;background:var(--panel);border-radius:18px;padding:6px 14px;flex:none}
 .cs .pl{display:flex;flex-direction:column;gap:2px}.cs .pl.r{text-align:right;align-items:flex-end}
-.cs .pl b{font:600 20px Fredoka;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.cs .pl small{font-size:13px;color:var(--mute);font-weight:700}
-.cs .pts{font:700 38px Fredoka;white-space:nowrap}.cs .pts i{font-style:normal;color:var(--mute);padding:0 6px}
+.cs .pl b{font:600 18px Fredoka;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.cs .pl small{font-size:12px;color:var(--mute);font-weight:700}
+.cs .mid{display:flex;flex-direction:column;align-items:center;gap:3px}.cs .pts{font:700 30px Fredoka;white-space:nowrap;line-height:1}.cs .pts i{font-style:normal;color:var(--mute);padding:0 6px}
 .cs .you{color:var(--you)}.cs .them{color:var(--them)}
-.cs .dots{display:flex;gap:10px;justify-content:center;margin:10px 0 6px}
-.cs .dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:700 15px Fredoka;background:var(--panel);color:var(--mute)}
+.cs .dots{display:flex;gap:5px;justify-content:center}
+.cs .dot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 11px Fredoka;background:var(--panel2);color:var(--mute)}
 .cs .dot.now{background:var(--acc);color:var(--accInk);transform:scale(1.12)}
 .cs .dot.w1{background:var(--you);color:#fff}.cs .dot.w2{background:var(--them);color:#fff}
-.cs .stage{position:relative;margin-top:0;min-height:320px;border-radius:22px;background:#1a1626;padding:0 0 20px;overflow:hidden}
+.cs .stage{position:relative;flex:1 1 auto;min-height:300px;display:flex;flex-direction:column;border-radius:22px;background:#1a1626;padding:0 0 8px;overflow:hidden}
 html.lt .cs .stage{background:#2a2340}
-.cs .strip{background:#2f2947;color:#f3f1fa;text-align:center;font:800 16px Nunito;padding:12px 10px;min-height:48px}
+.cs .strip{background:#2f2947;color:#f3f1fa;text-align:center;font:800 15px/1.3 Nunito;padding:8px 10px;min-height:36px;flex:none}
 .cs .strip.warn{background:#7a2236}.cs .strip.hot{background:#24508f}
-.cs .board{--n:5;--w:clamp(44px,calc((min(100vw,820px) - 70px)/var(--n) - 12px),88px);--rh:calc(var(--w)*.55);display:flex;flex-direction:column;gap:34px;padding:6px 0 14px}
-.cs .row{display:flex;justify-content:center;align-items:flex-end;gap:clamp(10px,3vw,18px);padding:calc(var(--rh)*1.2) 4px 0;position:relative}
+.cs .board{--w:56px;--rh:30px;--g:12px;--rg:22px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:var(--rg);padding:4px 0 14px}
+.cs .row{display:flex;justify-content:center;align-items:flex-end;gap:var(--g);padding:6px 4px 0;position:relative}
 .cs .row::after{content:"";position:absolute;left:4px;right:4px;bottom:-14px;height:22px;border-radius:11px;background:linear-gradient(#b9e2f1,#a6d4e6 60%,#78b4cb);box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .cs .tube{width:var(--w);height:calc(var(--rh)*4 + var(--rh)*.6 + 8px);position:relative;cursor:pointer;display:flex;flex-direction:column-reverse;align-items:center;gap:2px;z-index:1;border-radius:10px;touch-action:manipulation}
-.cs .tube::after{content:"";position:absolute;inset:calc(-1*var(--rh)*1.2) -7px -16px;z-index:2}
+.cs .tube::after{content:"";position:absolute;inset:-8px calc(var(--g)/-2) -16px;z-index:2}
 .cs .tube::before{content:"";position:absolute;left:50%;bottom:-6px;top:0;width:clamp(10px,calc(var(--w)*.26),20px);transform:translateX(-50%);border-radius:99px 99px 4px 4px;background:linear-gradient(90deg,var(--rodD),#dff3fa 40%,var(--rod) 60%,var(--rodD));z-index:-1}
 .cs .tube.sel::before{background:linear-gradient(90deg,#c99a1e,#fff1c4 40%,#f2c14e 60%,#c99a1e)}
 .cs .ball{width:100%;height:var(--rh);border-radius:calc(var(--rh)*.28);flex:none;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,#000) 0%,var(--c) 16%,color-mix(in srgb,var(--c) 55%,#fff) 30%,var(--c) 46%,var(--c) 80%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.25),0 2px 3px rgba(0,0,0,.35);transition:transform .16s cubic-bezier(.3,1.4,.5,1)}
@@ -58,16 +60,17 @@ html.lt .cs .stage{background:#2a2340}
 .cs .tube.full::before{background:linear-gradient(90deg,#3c9a63,#bff0cf 40%,#7fd6a2 60%,#3c9a63)}
 .cs .tube.bad{animation:csShake .3s}
 @keyframes csShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.cs .ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}
+.cs .ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}
 .cs .ctl button{padding:0 8px;font-size:16px;background:var(--panel)}
-.cs .over{position:absolute;inset:0;z-index:20;background:rgba(19,17,28,.94);color:#f3f1fa;display:grid;place-items:center;text-align:center;padding:20px}
-.cs .over .card2{display:flex;flex-direction:column;gap:12px;align-items:center;max-width:360px;width:100%}
+.cs .over{position:absolute;inset:0;z-index:20;background:rgba(19,17,28,.94);color:#f3f1fa;display:flex;overflow:auto;text-align:center;padding:16px}
+.cs .over .card2{margin:auto;display:flex;flex-direction:column;gap:12px;align-items:center;max-width:360px;width:100%}
 .cs .over h2{font-size:clamp(30px,8vw,44px);font-weight:700}
 .cs .over p{margin:0;color:#c9c4dc;font-size:17px}
 .cs .over button{width:100%;margin-top:6px}
 .cs .over .ghost{background:#2f2947;color:#f3f1fa}
 .cs .big{font:700 84px Fredoka;color:#f2c14e;line-height:1}
-.cs .note{font-size:14px;color:var(--mute);text-align:center;margin-top:14px}
+@media(max-height:720px){.cs .big{font-size:56px}.cs .over .card2{gap:8px}}
+.cs .over .tip{font-size:15px;color:#a7a3bd}
 `;
 
 DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same pegs on both phones. Sort the rings first to win the level. Best of 5.',
@@ -75,11 +78,10 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
  mount(root,ctx){
  const st=document.createElement('style');st.textContent=CSS;root.appendChild(st);
  const el=document.createElement('div');el.className='cs';root.appendChild(el);
- el.innerHTML=`<div class="score"><div class="pl"><b class="you" data-r="meN">You</b><small data-r="meS">Here</small></div><div class="pts"><span class="you" data-r="meP">0</span><i>:</i><span class="them" data-r="opP">0</span></div><div class="pl r"><b class="them" data-r="opN">Partner</b><small data-r="opS">Waiting</small></div></div>
- <div class="dots" data-r="dots"></div>
+ el.innerHTML=`<div class="score"><div class="pl"><b class="you" data-r="meN">You</b><small data-r="meS">Here</small></div><div class="mid"><div class="pts"><span class="you" data-r="meP">0</span><i>:</i><span class="them" data-r="opP">0</span></div><div class="dots" data-r="dots"></div></div><div class="pl r"><b class="them" data-r="opN">Partner</b><small data-r="opS">Waiting</small></div></div>
  <div class="ctl"><button data-r="undo">Undo</button><button data-r="reset">Restart</button><button data-r="newm">New match</button></div>
- <div class="stage"><div class="strip" data-r="strip">Puzzle 1 of 5</div><div class="board" data-r="board"></div><div class="over" data-r="over"></div></div>
- <p class="note">Tap a peg, then tap where it goes. A ring only lands on the same color or an empty peg.</p>`;
+ <div class="stage"><div class="strip" data-r="strip">Puzzle 1 of 5</div><div class="board" data-r="board"></div><div class="over" data-r="over"></div></div>`;
+ const TIP='<p class="tip">Tap a peg, then tap where it goes. A ring only lands on the same color or an empty peg.</p>';
  const R=n=>el.querySelector(`[data-r="${n}"]`);
  const me=()=>ctx.me.nm||'You';
  const blank=()=>({ep:0,sd:'',vs:'',fin:{},gv:{},pv:{},oc:{nm:'',fin:{},gv:{},pv:{}}});
@@ -136,7 +138,7 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
   sel=-1;locked=false;phase='play';saveB();push();render()}
  const elapsed=()=>B?Date.now()-B.start:0;
  function render(){
-  const bd=R('board'),T=practice?practice.tubes:(B&&phase!=='wait'?B.tubes:[]),n=T.length,split=n>5?Math.ceil(n/2):n;bd.style.setProperty('--n',Math.max(split,4));
+  const bd=R('board'),T=practice?practice.tubes:(B&&phase!=='wait'?B.tubes:[]),n=T.length,split=n?layout(n):(fitHeight(),1);
   const peg=(t,i)=>{const full=t.length==CAP&&mono(t);let run=0;if(i==sel&&t.length){const c=t[t.length-1];for(let j=t.length-1;j>=0&&t[j]==c;j--)run++}
    return`<div class="tube${i==sel?' sel':''}${full?' full':''}" data-i="${i}" style="--lift:${CAP-t.length}" role="button" tabindex="0" aria-label="Peg ${i+1}, ${t.length} rings">${t.map((c,k)=>`<div class="ball${k>=t.length-run?' up':''}" style="--c:${COLORS[c]}"></div>`).join('')}</div>`};
   const rows=n?[T.slice(0,split),T.slice(split)].filter(r=>r.length):[];
@@ -148,6 +150,30 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
   R('strip').innerHTML=txt;R('strip').className='strip'+(cls?' '+cls:'');
   const h=P?P.hist:[];R('undo').disabled=!h.length||locked;R('reset').disabled=!h.length||locked;
  }
+ /* ---------- fit the board to the phone screen, no scrolling ----------
+   The game column fills the visible screen; the board picks 1 or 2 rows and the ring size
+   that gives the biggest rings for this peg count. Row model must match the CSS above:
+   row = 6 pad + tube (4.6rh + 8) + 14 base below; rows are --rg apart; board pads 4 + 14. */
+ let lastFit='';
+ function fitHeight(){const g=el.parentNode&&el.parentNode.parentNode;const vh=window.innerHeight||document.documentElement.clientHeight;
+  const top=el.getBoundingClientRect().top+(window.scrollY||0);const pb=g?parseFloat(getComputedStyle(g).paddingBottom)||8:8;
+  const h=Math.max(380,Math.floor(vh-top-pb));if(el.style.height!==h+'px')el.style.height=h+'px'}
+ function layout(n){fitHeight();const bd=R('board');const BW=bd.clientWidth||340,BH=Math.max(120,bd.clientHeight-18);
+  let best=null;
+  for(let r=1;r<=(n>=4?2:1);r++){const k=Math.ceil(n/r);
+   const g=Math.max(8,Math.min(18,Math.round(BW*.03))),rg=r>1?18:0;
+   const wW=Math.min(96,(BW-8-(k-1)*g)/k);
+   const rhH=((BH-(r-1)*rg)/r-28)/4.6;
+   let rh=Math.min(rhH,wW*.6),w=Math.min(wW,rh/.4);
+   if(rh<8||w<20)continue;
+   const tapOK=w+g>=56;const score=(tapOK?1:.4)*w*rh;
+   if(!best||score>best.score)best={r,k,g,rg,w,rh,score}}
+  if(!best)best={r:1,k:n,g:8,rg:0,w:30,rh:12};
+  const key=[best.w,best.rh,best.g,best.rg].map(x=>Math.floor(x)).join(',');
+  if(key!==lastFit){lastFit=key;bd.style.setProperty('--w',Math.floor(best.w)+'px');bd.style.setProperty('--rh',Math.floor(best.rh)+'px');bd.style.setProperty('--g',best.g+'px');bd.style.setProperty('--rg',best.rg+'px')}
+  return best.k}
+ const onResize=()=>{if(!dead){lastFit='';render()}};
+ window.addEventListener('resize',onResize);if(window.visualViewport)window.visualViewport.addEventListener('resize',onResize);
  function tap(i){
   const P=practice||B;if(locked||!P||!P.tubes.length)return;const T=P.tubes;
   if(sel<0){if(T[i].length){sel=i;ctx.sound('tap');render()}return}
@@ -212,7 +238,7 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
   }
   for(let L=0;L<5;L++)if(S.oc.pv[L]===1&&S.fin[L]==null&&S.gv[L]==null){S.gv[L]=1;saveS()}
   header(o);
-  if(!S.sd){dots(-1);render();over(o?`<h2>Setting up the pegs</h2><p>Syncing with ${esc(o.nm)}…</p>`:`<h2>Waiting for your partner</h2><p>Ask them to join room ${esc(ctx.code)} on their phone and tap Color Stack Duel.</p><div class="big">…</div>${practiceBtn}`);return}
+  if(!S.sd){dots(-1);render();over(o?`<h2>Setting up the pegs</h2><p>Syncing with ${esc(o.nm)}…</p>`:`<h2>Waiting for your partner</h2><p>Ask them to join room ${esc(ctx.code)} on their phone and tap Color Stack Duel.</p><div class="big">…</div>${practiceBtn}${TIP}`);return}
   if(o&&!sameM(o.state,S)){over(`<h2>Setting up the pegs</h2><p>Syncing with ${esc(o.nm)}…</p>`);return}
   const fin5=curL()>=5,what=fin5?'a rematch':'a new match';
   if(myRq&&myRq.ep===S.ep&&o){
@@ -262,6 +288,6 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
  const off=ctx.onChange(()=>{if(!dead)tick()});
  const hb=setInterval(()=>{if(!dead&&(phase==='pend'||awaySince))tick()},1500);
  shown=curL()-1;if(ctx.mode()==='solo'){R('opS').textContent='';setTimeout(startPractice,0)}else{over('<h2>Connecting…</h2>');render();push();setTimeout(tick,0)}
- return{unmount(){dead=true;off();clearTimeout(timer);clearInterval(iv);clearInterval(hb);clearTimeout(confirmT);saveB();ctx.setState(Object.assign({},{v:2,ep:S.ep,sd:S.sd,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:'away'}))},refresh(){tick()}};
+ return{unmount(){dead=true;off();window.removeEventListener('resize',onResize);if(window.visualViewport)window.visualViewport.removeEventListener('resize',onResize);clearTimeout(timer);clearInterval(iv);clearInterval(hb);clearTimeout(confirmT);saveB();ctx.setState(Object.assign({},{v:2,ep:S.ep,sd:S.sd,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:'away'}))},refresh(){tick()}};
 }});
 })();
