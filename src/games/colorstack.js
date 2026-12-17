@@ -1,12 +1,12 @@
-/* Color Stack Duel: same puzzle on both phones, fastest sort wins each of 5 levels.
+/* Color Stack Duel: same puzzle on both phones, fastest sort wins each level. Players pick 1 to 10 levels per match (S.nl, default 10).
    Sync model (see project memory site-shell.md):
    - match = (ep, sd). Bigger wins; new match = max(ep)+1. No cross-device clocks.
    - facts per level, never changed once set: fin[L] = ms it took me, gv[L] = I was beaten (my time passed theirs),
      pv[L] = I won because they were away. Facts are union-merged and mirrored (of) so a reload or lost storage recovers.
    - winner of a level = shorter time; same on both phones because both see the same facts. */
 (function(){
-const ID='colorstack',CAP=4,COLORS=['#d9443f','#e8b930','#3b6fd6','#4caa5c','#ee7d2b','#d94f9c','#8b5fd6'];
-const CFG=[[3,2],[4,2],[5,2],[6,2],[7,1]],NAMES=['Easy','Easy','Medium','Hard','Expert'],AWAY_MS=12000;
+const ID='colorstack',CAP=4,COLORS=['#d9443f','#e8b930','#3b6fd6','#4caa5c','#ee7d2b','#d94f9c','#8b5fd6','#1fb3b8','#8a5a32'];
+const CFG=[[3,2],[4,2],[5,2],[6,2],[7,2],[6,1],[8,2],[7,1],[9,2],[8,1]],NAMES=['Easy','Easy','Medium','Medium','Hard','Hard','Harder','Expert','Expert','Master'],MAXL=10,AWAY_MS=12000;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const low=s=>String(s||'').trim().toLowerCase();
 function hash(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
@@ -40,8 +40,8 @@ body:has(.cs){min-height:0}
 .cs .pl small{font-size:12px;color:var(--mute);font-weight:700}
 .cs .mid{display:flex;flex-direction:column;align-items:center;gap:3px}.cs .pts{font:700 30px Fredoka;white-space:nowrap;line-height:1}.cs .pts i{font-style:normal;color:var(--mute);padding:0 6px}
 .cs .you{color:var(--you)}.cs .them{color:var(--them)}
-.cs .dots{display:flex;gap:5px;justify-content:center}
-.cs .dot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 11px Fredoka;background:var(--panel2);color:var(--mute)}
+.cs .dots{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:180px}
+.cs .dot{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font:700 9px Fredoka;background:var(--panel2);color:var(--mute)}
 .cs .dot.now{background:var(--acc);color:var(--accInk);transform:scale(1.12)}
 .cs .dot.w1{background:var(--you);color:#fff}.cs .dot.w2{background:var(--them);color:#fff}
 .cs .stage{position:relative;flex:1 1 auto;min-height:300px;display:flex;flex-direction:column;border-radius:22px;background:#1a1626;padding:0 0 8px;overflow:hidden}
@@ -70,10 +70,11 @@ html.lt .cs .stage{background:#2a2340}
 .cs .over .ghost{background:#2f2947;color:#f3f1fa}
 .cs .big{font:700 84px Fredoka;color:#f2c14e;line-height:1}
 @media(max-height:720px){.cs .big{font-size:56px}.cs .over .card2{gap:8px}}
+.cs .lvls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%}.cs .lvls button{padding:0;font:700 22px Fredoka;background:#2f2947;color:#f3f1fa}.cs .lvls button.on{background:#f2c14e;color:#2a1a00}
 .cs .over .tip{font-size:15px;color:#a7a3bd}
 `;
 
-DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same pegs on both phones. Sort the rings first to win the level. Best of 5.',
+DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same pegs on both phones. Sort the rings first to win the level. Pick up to 10 levels.',
  art:'<svg viewBox="0 0 120 90"><rect x="6" y="78" width="108" height="9" rx="4.5" fill="#a6d4e6"/>'+[18,46,74,102].map((x,i)=>`<rect x="${x-3}" y="18" width="6" height="62" rx="3" fill="#cdeaf4"/>`+[0,1,2].map(k=>`<rect x="${x-13}" y="${64-k*14}" width="26" height="12" rx="4" fill="${COLORS[(i*2+k*3)%4]}"/>`).join('')).join('')+'</svg>',
  mount(root,ctx){
  const st=document.createElement('style');st.textContent=CSS;root.appendChild(st);
@@ -84,7 +85,7 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
  const TIP='<p class="tip">Tap a peg, then tap where it goes. A ring only lands on the same color or an empty peg.</p>';
  const R=n=>el.querySelector(`[data-r="${n}"]`);
  const me=()=>ctx.me.nm||'You';
- const blank=()=>({ep:0,sd:'',vs:'',fin:{},gv:{},pv:{},oc:{nm:'',fin:{},gv:{},pv:{}}});
+ const blank=()=>({ep:0,sd:'',nl:0,vs:'',fin:{},gv:{},pv:{},oc:{nm:'',fin:{},gv:{},pv:{}}});
  const mkey=()=>'m:'+low(me());
  let S=Object.assign(blank(),ctx.load(mkey())||{});
  for(const k of['fin','gv','pv'])if(typeof S[k]!=='object'||!S[k])S[k]={};
@@ -93,19 +94,23 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
  let myRq=null,myRd='';
  let phase='wait',level=-1,sel=-1,locked=true,shown=-2,timer=null,iv=null,awaySince=0,practice=null,dead=false,confirmT=null;
  const saveS=()=>ctx.save(mkey(),S);
+ const okN=v=>(v|0)>=1&&(v|0)<=MAXL;
+ const nl=()=>okN(S.nl)?S.nl|0:S.sd?5:pref(); // a match saved before level picking had 5 levels
+ const pref=()=>{const v=ctx.load('nl');return okN(v)?v|0:MAXL};
+ let picking=null,prevOver=null; // 'req' | 'pref' | 'practice' while the "how many levels?" card is up
  const saveB=()=>{if(B&&!practice)ctx.save('b:'+low(me()),B)};
  const num=v=>typeof v==='number'&&isFinite(v)&&v>=0;
  const sameM=(a,b)=>a&&b&&a.ep===b.ep&&a.sd===b.sd&&!!a.sd;
  const gt=(a,b)=>(a.ep|0)>(b.ep|0)||((a.ep|0)===(b.ep|0)&&String(a.sd||'')>String(b.sd||''));
- function merge(dst,src){if(!src||typeof src!=='object')return false;let ch=false;for(const k of['fin','gv','pv']){const s=src[k];if(!s||typeof s!=='object')continue;for(let L=0;L<5;L++){const v=s[L];if(dst[k][L]!=null)continue;if(k==='fin'?num(v):v===1){dst[k][L]=v;ch=true}}}return ch}
- function push(){if(practice){ctx.setState({v:2,ep:S.ep,sd:S.sd,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:'practice'});return}
-  ctx.setState({v:2,ep:S.ep,sd:S.sd,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:phase,lv:level,rq:myRq&&myRq.ep===S.ep?myRq.id:'',rqe:S.ep,rd:myRd})}
+ function merge(dst,src){if(!src||typeof src!=='object')return false;let ch=false;for(const k of['fin','gv','pv']){const s=src[k];if(!s||typeof s!=='object')continue;for(let L=0;L<MAXL;L++){const v=s[L];if(dst[k][L]!=null)continue;if(k==='fin'?num(v):v===1){dst[k][L]=v;ch=true}}}return ch}
+ function push(){if(practice){ctx.setState({v:2,ep:S.ep,sd:S.sd,nl:S.nl,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:'practice'});return}
+  ctx.setState({v:2,ep:S.ep,sd:S.sd,nl:S.nl,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:phase,lv:level,rq:myRq&&myRq.ep===S.ep?myRq.id:'',pnl:myRq?myRq.n:0,rqe:S.ep,rd:myRd})}
  const theyAsk=o=>o&&sameM(o.state,S)&&typeof o.state.rq==='string'&&o.state.rq&&o.state.rqe===S.ep&&o.state.rq!==myRd;
- function requestNew(){const o=oppNow();
-  if(!o||!oppHere(o)){newMatch(o?o.state.ep:0);push();tick();return} // partner not here: they join the new match when they come back
+ function requestNew(n){const o=oppNow();n=okN(n)?n|0:pref();
+  if(!o||!oppHere(o)){newMatch(o?o.state.ep:0,n);push();tick();return} // partner not here: they join the new match when they come back
   if(theyAsk(o)){acceptNew();return}
-  myRq={id:Math.random().toString(36).slice(2,9),ep:S.ep};ctx.sound('tap');push();tick()}
- function acceptNew(){const o=oppNow();myRq=null;newMatch(o?o.state.ep:0);push();ctx.sound('ok');tick()}
+  myRq={id:Math.random().toString(36).slice(2,9),ep:S.ep,n};ctx.sound('tap');push();tick()}
+ function acceptNew(){const o=oppNow();myRq=null;newMatch(o?o.state.ep:0,o&&okN(o.state.pnl)?o.state.pnl:pref());push();ctx.sound('ok');tick()}
 
  /* who is my opponent right now */
  function others(){return ctx.peers().filter(p=>!p.mine&&p.state&&p.state.v===2&&p.nm)}
@@ -123,12 +128,12 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
   if(num(a)&&(S.oc.gv[L]===1||S.pv[L]===1))return 1;
   if(num(b)&&(S.gv[L]===1||S.oc.pv[L]===1))return 2;
   return 0}
- const curL=()=>{for(let L=0;L<5;L++)if(!win(L))return L;return 5};
- const isFinal=()=>S.sd&&curL()>=5;
- const scores=()=>{let a=0,b=0;for(let L=0;L<5;L++){const w=win(L);if(w==1)a++;if(w==2)b++}return[a,b]};
+ const curL=()=>{const N=nl();for(let L=0;L<N;L++)if(!win(L))return L;return N};
+ const isFinal=()=>S.sd&&curL()>=nl();
+ const scores=()=>{let a=0,b=0;for(let L=0;L<nl();L++){const w=win(L);if(w==1)a++;if(w==2)b++}return[a,b]};
 
- function newMatch(epFrom){const ep=Math.max(S.ep|0,epFrom|0)+1;const keepVs=S.vs;S=blank();S.ep=ep;S.sd=Math.random().toString(36).slice(2,10);S.vs=keepVs;S.oc.nm=keepVs;reset()}
- function adopt(o){S=blank();S.ep=o.state.ep|0;S.sd=String(o.state.sd).slice(0,16);S.vs=o.nm;S.oc.nm=o.nm;const of=o.state.of;if(of&&low(of.nm)===low(me()))merge(S,of);reset()}
+ function newMatch(epFrom,n){const ep=Math.max(S.ep|0,epFrom|0)+1;const keepVs=S.vs;S=blank();S.ep=ep;S.nl=okN(n)?n|0:pref();S.sd=Math.random().toString(36).slice(2,10);S.vs=keepVs;S.oc.nm=keepVs;reset()}
+ function adopt(o){S=blank();S.ep=o.state.ep|0;S.sd=String(o.state.sd).slice(0,16);S.nl=okN(o.state.nl)?o.state.nl|0:5;S.vs=o.nm;S.oc.nm=o.nm;const of=o.state.of;if(of&&low(of.nm)===low(me()))merge(S,of);reset()}
  function reset(){B=null;sel=-1;locked=true;clearTimeout(timer);phase='wait';level=-1;shown=curL()-1;saveS();saveB()}
 
  /* ---------- board ---------- */
@@ -143,9 +148,9 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
    return`<div class="tube${i==sel?' sel':''}${full?' full':''}" data-i="${i}" style="--lift:${CAP-t.length}" role="button" tabindex="0" aria-label="Peg ${i+1}, ${t.length} rings">${t.map((c,k)=>`<div class="ball${k>=t.length-run?' up':''}" style="--c:${COLORS[c]}"></div>`).join('')}</div>`};
   const rows=n?[T.slice(0,split),T.slice(split)].filter(r=>r.length):[];
   bd.innerHTML=rows.map((r,ri)=>`<div class="row">${r.map((t,k)=>peg(t,ri*split+k)).join('')}</div>`).join('');
-  const P=practice||B,lv=practice?practice.L:Math.max(0,Math.min(4,level));
+  const P=practice||B,lv=practice?practice.L:Math.max(0,Math.min(nl()-1,level)),N=practice?practice.n:nl();
   const ob=!practice&&B&&phase==='play'?S.oc.fin[level]:null;
-  let txt=`Puzzle ${lv+1} of 5 · ${NAMES[lv]} · ${n?fullCount(T)+' of '+CFG[lv][0]+' colours done':CFG[lv][0]+' colours'}`,cls='';
+  let txt=`Puzzle ${lv+1} of ${N} · ${NAMES[lv]} · ${n?fullCount(T)+' of '+CFG[lv][0]+' colours done':CFG[lv][0]+' colours'}`,cls='';
   if(num(ob)&&!locked){const left=Math.max(0,(ob-elapsed())/1000);txt=`${esc(S.oc.nm)} did it in ${(ob/1000).toFixed(1)}s · beat it: ${left.toFixed(1)}s left`;cls='hot'}
   R('strip').innerHTML=txt;R('strip').className='strip'+(cls?' '+cls:'');
   const h=P?P.hist:[];R('undo').disabled=!h.length||locked;R('reset').disabled=!h.length||locked;
@@ -193,20 +198,37 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
  R('undo').onclick=()=>{const P=practice||B;if(P&&P.hist.length&&!locked){P.tubes=P.hist.pop();sel=-1;ctx.sound('tap');saveB();render()}};
  R('reset').onclick=()=>{const P=practice||B;if(P&&!locked&&P.hist.length){P.tubes=P.hist[0];P.hist=[];sel=-1;ctx.sound('tap');saveB();render()}};
  R('newm').onclick=()=>{const b=R('newm');
-  if(ctx.mode()==='solo'){startPractice();return}
+  if(ctx.mode()==='solo'){openPick('practice');return}
   if(practice){practice=null;b.textContent='New match';phase='wait';push();tick();return}
-  if(!confirmT){b.textContent='Tap again: restart both';confirmT=setTimeout(()=>{confirmT=null;b.textContent='New match'},3000);return}
-  clearTimeout(confirmT);confirmT=null;b.textContent='New match';requestNew()};
+  openPick('req')};
+ /* "how many levels?" card. The number is part of the match (S.nl), so both phones always play the same count:
+    a request carries it (pnl) and the partner's accept starts the match with it. */
+ function openPick(mode){const o=R('over');prevOver=o.classList.contains('hide')?null:o.dataset.k;picking=mode;if(mode==='practice')clearTimeout(timer);ctx.sound('tap');showPick()}
+ function showPick(){const cur=picking==='req'&&S.sd?nl():pref();
+  over(`<h2>How many levels?</h2><p>${picking==='req'?'Your partner gets asked to start a new match.':picking==='pref'?'Used for the next match.':'Practice run length.'}</p><div class="lvls">${Array.from({length:MAXL},(_,i)=>`<button data-n="${i+1}" class="${i+1===cur?'on':''}">${i+1}</button>`).join('')}</div><button class="ghost" data-a="nopick">Cancel</button>`)}
+ function picked(n){const mode=picking;picking=null;ctx.save('nl',n);ctx.sound('tap');
+  if(mode==='practice'){startPractice(n);return}
+  if(mode==='req'){requestNew(n);return}
+  // 'pref': before anyone has played, start the match over with the new count (the partner adopts the newer match)
+  const o=oppNow();if(S.sd&&!started0()&&nl()!==n){newMatch(o?o.state.ep:0,n);push()}tick()}
+ function unpick(){const mode=picking;picking=null;ctx.sound('tap');
+  if(mode==='practice'&&practice){if(practice.done)over(prevOver);else if(!practice.tubes.length||locked)practiceLoad();else over(null);return}
+  if(mode==='practice'){over(prevOver);return}
+  tick()}
+ const started0=()=>[S.fin,S.gv,S.pv,S.oc.fin,S.oc.gv,S.oc.pv].some(f=>Object.keys(f).length)||phase==='play'||phase==='count';
+ const lvBtn=()=>`<button class="ghost" data-a="pickpref">Levels: ${S.sd&&!started0()?nl():pref()} · change</button>`;
 
  /* ---------- overlay ---------- */
  function over(html){const o=R('over');if(html==null){o.classList.add('hide');o.dataset.k='';return}o.classList.remove('hide');if(o.dataset.k===html)return;o.dataset.k=html;o.innerHTML=`<div class="card2">${html}</div>`;
-  const pb=o.querySelector('[data-a="practice"]');if(pb)pb.onclick=startPractice;const rb=o.querySelector('[data-a="again"]');if(rb)rb.onclick=requestNew;
+  const pb=o.querySelector('[data-a="practice"]');if(pb)pb.onclick=()=>openPick('practice');const rb=o.querySelector('[data-a="again"]');if(rb)rb.onclick=()=>openPick('req');
+  o.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>picked(+b.dataset.n));
+  const np=o.querySelector('[data-a="nopick"]');if(np)np.onclick=unpick;const pp=o.querySelector('[data-a="pickpref"]');if(pp)pp.onclick=()=>openPick('pref');
   const ab=o.querySelector('[data-a="accept"]');if(ab)ab.onclick=acceptNew;
   const db=o.querySelector('[data-a="decline"]');if(db)db.onclick=()=>{const op=oppNow();if(op)myRd=op.state.rq;ctx.sound('tap');push();tick()};
   const cb=o.querySelector('[data-a="cancelrq"]');if(cb)cb.onclick=()=>{myRq=null;ctx.sound('tap');push();tick()};
   const hb=o.querySelector('[data-a="home"]');if(hb)hb.onclick=()=>ctx.home()}
  const practiceBtn='<button class="ghost" data-a="practice">Practice alone meanwhile</button>';
- function dots(L){R('dots').innerHTML=[0,1,2,3,4].map(i=>{const w=practice?0:win(i);return`<div class="dot${w==1?' w1':w==2?' w2':i==L?' now':''}">${i+1}</div>`}).join('')}
+ function dots(L){R('dots').innerHTML=Array.from({length:practice?practice.n:nl()},(_,i)=>i).map(i=>{const w=practice?0:win(i);return`<div class="dot${w==1?' w1':w==2?' w2':i==L?' now':''}">${i+1}</div>`}).join('')}
  function header(o){
   R('meN').textContent=me();const on=S.oc.nm||S.vs||(o&&o.nm)||'';
   R('opN').textContent=practice?'Practice':(on||'Partner');
@@ -215,14 +237,15 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
   const[a,b]=scores();R('meP').textContent=practice?'–':a;R('opP').textContent=practice?'–':b}
 
  /* ---------- practice (local only) ---------- */
- function startPractice(){ctx.sound('tap');practice={L:0,tubes:[],hist:[],start:0,times:[],sd:'p'+Math.random().toString(36).slice(2,8)};R('newm').textContent=ctx.mode()==='solo'?'New run':'Back to match';practiceLoad();push()}
- function practiceLoad(){clearTimeout(timer);let n=3;locked=true;const step=()=>{if(!practice)return;if(n==0){over(null);practice.tubes=gen(practice.sd,practice.L);practice.hist=[];practice.start=Date.now();locked=false;sel=-1;render();return}over(`<p>Practice level ${practice.L+1} of 5</p><div class="big">${n}</div>`);ctx.sound('tick');n--;timer=setTimeout(step,700)};render();dots(practice.L);header(null);step()}
- function practiceNext(){const t=practice.times[practice.times.length-1];if(practice.L>=4){ctx.sound('win');const tot=practice.times.reduce((s,v)=>s+v,0);over(`<h2>All 5 sorted!</h2><p>Total ${(tot/1000).toFixed(1)}s</p><button class="go" data-a="practice">Practice again</button>`);return}
+ function startPractice(n){ctx.sound('tap');practice={n:okN(n)?n|0:pref(),done:false,L:0,tubes:[],hist:[],start:0,times:[],sd:'p'+Math.random().toString(36).slice(2,8)};R('newm').textContent=ctx.mode()==='solo'?'New run':'Back to match';practiceLoad();push()}
+ function practiceLoad(){clearTimeout(timer);let n=3;locked=true;const step=()=>{if(!practice)return;if(n==0){over(null);practice.tubes=gen(practice.sd,practice.L);practice.hist=[];practice.start=Date.now();locked=false;sel=-1;render();return}over(`<p>Practice level ${practice.L+1} of ${practice.n}</p><div class="big">${n}</div>`);ctx.sound('tick');n--;timer=setTimeout(step,700)};render();dots(practice.L);header(null);step()}
+ function practiceNext(){const t=practice.times[practice.times.length-1];if(practice.L>=practice.n-1){practice.done=true;ctx.sound('win');const tot=practice.times.reduce((s,v)=>s+v,0);over(`<h2>All ${practice.n} sorted!</h2><p>Total ${(tot/1000).toFixed(1)}s</p><button class="go" data-a="practice">Practice again</button>`);return}
   ctx.sound('ok');over(`<h2>Sorted!</h2><p>${(t/1000).toFixed(1)}s. Next: level ${practice.L+2}.</p>`);timer=setTimeout(()=>{if(!practice)return;practice.L++;practiceLoad()},1800)}
 
  /* ---------- main loop: everything is derived from facts both phones share ---------- */
  function tick(){
   if(dead||practice){if(practice)header(oppNow());return}
+  if(picking==='practice')picking=null;
   if(!ctx.me.nm){over('<h2>Type your name first</h2><button class="go" data-a="home">Back to games</button>');return}
   const os=others(),o=oppNow();
   // a third person: both seats taken by two others playing each other
@@ -231,25 +254,27 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
    if(!S.vs||low(S.vs)!==low(o.nm)){if(S.vs&&low(S.vs)!==low(o.nm)){S=blank()}S.vs=o.nm;S.oc.nm=o.nm;saveS()}
    const os2=o.state;
    if(os2.sd&&gt(os2,S)){adopt(o);push()}
-   else if(!S.sd&&!os2.sd&&low(me())<low(o.nm)){newMatch(os2.ep);push()}
+   else if(!S.sd&&!os2.sd&&low(me())<low(o.nm)){newMatch(os2.ep,pref());push()}
    if(sameM(os2,S)){let ch=false;for(const t of others().filter(p=>low(p.nm)===low(o.nm)&&sameM(p.state,S))){ch=merge(S.oc,t.state)||ch;const of=t.state.of;if(of&&low(of.nm)===low(me()))ch=merge(S,of)||ch}
     // they claimed a level because I was away: that is my loss unless I already finished it
     if(ch)saveS()}
   }
-  for(let L=0;L<5;L++)if(S.oc.pv[L]===1&&S.fin[L]==null&&S.gv[L]==null){S.gv[L]=1;saveS()}
+  for(let L=0;L<MAXL;L++)if(S.oc.pv[L]===1&&S.fin[L]==null&&S.gv[L]==null){S.gv[L]=1;saveS()}
   header(o);
-  if(!S.sd){dots(-1);render();over(o?`<h2>Setting up the pegs</h2><p>Syncing with ${esc(o.nm)}…</p>`:`<h2>Waiting for your partner</h2><p>Ask them to join room ${esc(ctx.code)} on their phone and tap Color Stack Duel.</p><div class="big">…</div>${practiceBtn}${TIP}`);return}
+  if(!S.sd){dots(-1);render();over(o?`<h2>Setting up the pegs</h2><p>Syncing with ${esc(o.nm)}…</p>`:`<h2>Waiting for your partner</h2><p>Ask them to join room ${esc(ctx.code)} on their phone and tap Color Stack Duel.</p><div class="big">…</div>${lvBtn()}${practiceBtn}${TIP}`);return}
   if(o&&!sameM(o.state,S)){over(`<h2>Setting up the pegs</h2><p>Syncing with ${esc(o.nm)}…</p>`);return}
-  const fin5=curL()>=5,what=fin5?'a rematch':'a new match';
+  const fin5=curL()>=nl(),what=fin5?'a rematch':'a new match';
+  if(picking==='req'&&theyAsk(o))picking=null;
   if(myRq&&myRq.ep===S.ep&&o){
    if(o.state.rd===myRq.id){myRq=null;push();ctx.toast(o.nm+' said not now')}
    else if(theyAsk(o)){acceptNew();return}
    else{dots(curL());over(`<h2>Asked for ${what}</h2><p>Waiting for ${esc(o.nm)} to accept…</p><div class="big">…</div><button class="ghost" data-a="cancelrq">Cancel</button>`);return}}
-  if(theyAsk(o)){dots(curL());ctx.sound('tick');over(`<h2>${esc(o.nm)} wants ${what}</h2><p>${fin5?'Play all 5 levels again?':'This ends the current match for both of you.'}</p><button class="go" data-a="accept">Yes, let's go</button><button class="ghost" data-a="decline">Not now</button>`);return}
+  if(theyAsk(o)){dots(curL());ctx.sound('tick');over(`<h2>${esc(o.nm)} wants ${what}</h2><p>${okN(o.state.pnl)?o.state.pnl+' level'+(o.state.pnl==1?'':'s')+'. ':''}${fin5?'':'This ends the current match for both of you.'}</p><button class="go" data-a="accept">Yes, let's go</button><button class="ghost" data-a="decline">Not now</button>`);return}
+  if(picking){showPick();return}
   if(o&&oppHere(o))awaySince=0;else if(!awaySince)awaySince=Date.now();
   const away=awaySince&&Date.now()-awaySince>AWAY_MS;
   const L=curL();dots(L);
-  if(L>=5){final(o);return}
+  if(L>=nl()){final(o);return}
   // previous level just decided: show who won it
   if(shown<L-1&&phase!=='result'){phase='result';level=L-1;result(L-1,o)}
   if(phase==='result'){result(level,o);return}
@@ -264,7 +289,7 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
   const saved=ctx.load('b:'+low(me()));
   if(saved&&saved.ep===S.ep&&saved.sd===S.sd&&saved.L===L){over(null);load(L);watchRival();return} // rejoin mid-level
   // first level needs both of you in the game
-  if(L===0&&!(S.fin[0]!=null||S.oc.fin[0]!=null)&&!(o&&oppHere(o))){over(`<h2>Waiting for ${esc(S.oc.nm||'your partner')}</h2><p>${o?esc(o.nm)+' is '+(o.view===ID?'practicing':'on the menu')+'. The match starts when you are both here.':'Ask them to open Color Stack Duel.'}</p><div class="big">…</div>${practiceBtn}`);return}
+  if(L===0&&!(S.fin[0]!=null||S.oc.fin[0]!=null)&&!(o&&oppHere(o))){over(`<h2>Waiting for ${esc(S.oc.nm||'your partner')}</h2><p>${o?esc(o.nm)+' is '+(o.view===ID?'practicing':'on the menu')+'. The match starts when you are both here.':'Ask them to open Color Stack Duel.'}</p><div class="big">…</div>${lvBtn()}${practiceBtn}`);return}
   countdown(L);
  }
  function watchRival(){ // they finished first: I keep playing only while my clock is under their time
@@ -274,7 +299,7 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
   if(left<=0){locked=true;S.gv[level]=1;saveS();saveB();push();tick();return}
   iv=setInterval(()=>{if(dead||locked){clearInterval(iv);return}render();if(ob-elapsed()<=0){clearInterval(iv);watchRival()}},200);render()}
  function countdown(L){clearTimeout(timer);clearInterval(iv);phase='count';level=L;locked=true;B=null;render();let n=3;
-  const step=()=>{if(dead||phase!=='count')return;if(n==0){over(null);load(L);return}over(`<p>Level ${L+1} of 5 · ${NAMES[L]}</p><div class="big">${n}</div>`);ctx.sound('tick');n--;timer=setTimeout(step,700)};push();step()}
+  const step=()=>{if(dead||phase!=='count')return;if(n==0){over(null);load(L);return}over(`<p>Level ${L+1} of ${nl()} · ${NAMES[L]}</p><div class="big">${n}</div>`);ctx.sound('tick');n--;timer=setTimeout(step,700)};push();step()}
  function result(L,o){const w=win(L),a=S.fin[L],b=S.oc.fin[L];
   const t=w==1?a:b;const loserT=w==1?b:a;
   const html=`<h2 class="${w==1?'you':'them'}" style="color:${w==1?'var(--you)':'var(--them)'}">${w==1?'You got it!':esc(S.oc.nm)+' got it first'}</h2><p>${num(t)?'Sorted in '+(t/1000).toFixed(1)+'s':''}${num(loserT)?' · other: '+(loserT/1000).toFixed(1)+'s':''}</p><p>Next: level ${L+2}</p>`;
@@ -288,6 +313,6 @@ DNG.register({id:ID,title:'Color Stack Duel',tag:'2 players · race',blurb:'Same
  const off=ctx.onChange(()=>{if(!dead)tick()});
  const hb=setInterval(()=>{if(!dead&&(phase==='pend'||awaySince))tick()},1500);
  shown=curL()-1;if(ctx.mode()==='solo'){R('opS').textContent='';setTimeout(startPractice,0)}else{over('<h2>Connecting…</h2>');render();push();setTimeout(tick,0)}
- return{unmount(){dead=true;off();window.removeEventListener('resize',onResize);if(window.visualViewport)window.visualViewport.removeEventListener('resize',onResize);clearTimeout(timer);clearInterval(iv);clearInterval(hb);clearTimeout(confirmT);saveB();ctx.setState(Object.assign({},{v:2,ep:S.ep,sd:S.sd,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:'away'}))},refresh(){tick()}};
+ return{unmount(){dead=true;off();window.removeEventListener('resize',onResize);if(window.visualViewport)window.visualViewport.removeEventListener('resize',onResize);clearTimeout(timer);clearInterval(iv);clearInterval(hb);clearTimeout(confirmT);saveB();ctx.setState(Object.assign({},{v:2,ep:S.ep,sd:S.sd,nl:S.nl,vs:S.vs,fin:S.fin,gv:S.gv,pv:S.pv,of:{nm:S.oc.nm,fin:S.oc.fin,gv:S.oc.gv,pv:S.oc.pv},ph:'away'}))},refresh(){tick()}};
 }});
 })();

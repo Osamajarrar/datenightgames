@@ -14,6 +14,8 @@ out = re.sub(r'<script src="((?:games/)?[a-z0-9_-]+\.js)"></script>', inline, ht
 # nothing may load from the artifact's own address: no relative src/href to scripts or stylesheets
 bad = re.findall(r'<(?:script|link)[^>]+(?:src|href)="(?!https://|data:|#)[^"]*"', out)
 assert not bad, f"relative file reference left: {bad}"
+import time
+out = out.replace("__BUILD__", "b" + str(int(time.time())))
 out = out.replace("<head>", "<head>\n<!-- BUILT FILE: edit src/ and run build.py. Publish this file alone. -->", 1)
 (d / "index.html").write_text(out)
 print("wrote index.html", len(out), "bytes")

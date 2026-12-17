@@ -158,6 +158,12 @@ function peers(){const self={peer:'me',sameTab:true,mine:true,nm:st.nm||'',pid:s
  if(!out.some(x=>x.sameTab))out.push(self);return out}
 const low=s=>String(s||'').trim().toLowerCase();
 const onClaude=!!(window.claude&&window.claude.use);
+/* auto-update (GitHub Pages only): Safari can keep an old copy of the page; if the server has a newer build, reload once.
+   BUILD is stamped by build.py. At start it reloads right away; later only on the home screen, never mid-game. */
+const BUILD='__BUILD__';
+if(!onClaude&&/^https?:$/.test(location.protocol)){const chk=first=>fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=/const BUILD='(\w+)'/.exec(t);
+ if(m&&m[1]!==BUILD&&m[1]!=='__BUILD__'&&sessionStorage.getItem('dngR')!==m[1]&&(first||!location.hash.slice(1))){sessionStorage.setItem('dngR',m[1]);location.reload()}}).catch(()=>{});
+ chk(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk(false)})}
 const linkFor=c=>(onClaude?'https://claude.ai/artifact/TVD75iaXAh4sagDbEE118j':location.origin+location.pathname)+'#join-'+c.toLowerCase();
 {const m=/^#join-([a-z0-9]{3,6})$/i.exec(location.hash);if(m){st.code=cleanCode(m[1]);saveSt();history.replaceState(null,'',location.pathname+location.search)}}
 (async()=>{
@@ -165,7 +171,7 @@ const linkFor=c=>(onClaude?'https://claude.ai/artifact/TVD75iaXAh4sagDbEE118j':l
  try{base=onClaude?await window.claude.use('room'):(window.DNGRelay||null)}catch(e){base=null}
  clearTimeout(giveUp);
  if(!base){if(st.code)setStatus('offline');return}
- if(st.code)enterRoom(st.code);
+ if(st.code)setTimeout(()=>enterRoom(st.code),0); // later: outside Claude this runs before the rest of the script is set up
 })();
 
 /* registry + routing */
